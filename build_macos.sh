@@ -21,7 +21,7 @@ fi
 #warnings="-Wconversion"
 include_flags="-Icode/"
 default_links="-framework Cocoa -framework Quartz -framework Metal -framework CoreAudio"
-defines="-DIGNIS_DEBUG -DIGNIS_PLATFORM_MACOS"
+defines="-DIGNIS_DEBUG -DIGNIS_PLATFORM_MACOS -DIGNIS_ARCHITECTURE_ARM"
 
 echo "**************************************************"
 echo "Compilation started."

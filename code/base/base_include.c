@@ -1,5 +1,6 @@
 #pragma once
 
+#include "base_intrinsics.c"
 #include "base_string.c"
 #include "base_container.c"
 #include "base_math.c"

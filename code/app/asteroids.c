@@ -150,10 +150,10 @@ func void ASTR_ResetGameState();
 func void ASTR_DrawScore(RHI_CommandBuffer rhi_command_buffer, RHI_Buffer rhi_buffer);
 
 I32 main() {
-  for (I32 i = 0; i < 20; i += 1) {
-    LogDebug("RandU32 %i: %u\n", i, RandU32());
-    LogDebug("RandF32 %i: %f\n", i, RandF32(-1.0f, 1.0f));
-  }
+  F32x4 a4 = {1.0f, 2.0f, 3.0f, 4.0f};
+  F32x4 b4 = {1.0f, 1.0f, 1.0f, 1.0f};
+  F32x4 c4 = AddF32x4(a4, b4);
+  LogDebug("Result: [%f, %f, %f, %f]\n", c4[0], c4[1], c4[2], c4[3]);
 
   astr_context.global_arena = AllocateArena(Gigabytes(1), Kilobytes(16));
   astr_context.frame_arena = AllocateArena(Gigabytes(1), Kilobytes(16));

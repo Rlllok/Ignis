@@ -54,6 +54,8 @@ typedef I32 B32;
 #define Megabytes(n) (n << 20)
 #define Gigabytes(n) ((U64)n << 30)
 
+#define Align16(n) ((n + 15) & ~15)
+
 // -------------------------------------------------------------------
 // -- Helper Macroses ------------------------------------------------
 #define ArrayLength(inArray) (sizeof(inArray) / sizeof((inArray)[0]))
