@@ -10,8 +10,8 @@
 
 #if IGNIS_PLATFORM_WIN32
 #include <windows.h>
+#include "win32/os_win32_audio.h"
 #endif
 
 #ifdef IGNIS_PLATFORM_MACOS
-#include "macos/os_macos_audio.h"
 #endif // IGNIS_PLATFORM_MACOS

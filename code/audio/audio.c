@@ -6,7 +6,7 @@ func void
 AU_Init() {
   au_context.arena = AllocateArena(Gigabytes(2), Kilobytes(32));
   au_context.device = OS_CreateAudioDevice(au_context.arena);
-  OS_AudioDevicePlay(&au_context.device);
+  OS_AudioDevicePlay(au_context.device);
 }
 
 func void
@@ -55,7 +55,7 @@ func void
 AU_PlayerUpdate(AU_Player* player) {
   ScratchArena scratch = BeginScratchArena(au_context.arena); {
     U32 target_samples = 1024;
-    U32 available_samples = au_context.device.header.write_cursor - au_context.device.header.read_cursor;
+    U32 available_samples = au_context.device->header.write_cursor - au_context.device->header.read_cursor;
     I32 num_samples_to_generate = Align16(target_samples - available_samples);
     I32 num_iterations = num_samples_to_generate / 4;
 
@@ -68,8 +68,8 @@ AU_PlayerUpdate(AU_Player* player) {
         F32* left = channel0 + index*4;
         F32* right = channel1 + index*4;
         
-        SetF32x4(left, zero);
-        SetF32x4(right, zero);
+        F32x4ToArray(left, zero);
+        F32x4ToArray(right, zero);
       }
 
       for (AU_PlayerEntriesChunk* chunk = player->first_chunk; chunk != 0; chunk = chunk->next) {
@@ -110,14 +110,14 @@ AU_PlayerUpdate(AU_Player* player) {
         F32x4 left = F32x4FromArray(channel0 + index*4);
         F32x4 right = F32x4FromArray(channel1 + index*4);
 
-        U32 device_sample_index = au_context.device.header.write_cursor % au_context.device.header.samples_count;
-        F32* left_destination = au_context.device.header.buffers[0] + device_sample_index;
-        F32* right_destination = au_context.device.header.buffers[1] + device_sample_index;
+        U32 device_sample_index = au_context.device->header.write_cursor % au_context.device->header.samples_count;
+        F32* left_destination = au_context.device->header.buffers[0] + device_sample_index;
+        F32* right_destination = au_context.device->header.buffers[1] + device_sample_index;
 
-        SetF32x4(left_destination, left);
-        SetF32x4(right_destination, right);
+        F32x4ToArray(left_destination, left);
+        F32x4ToArray(right_destination, right);
 
-        au_context.device.header.write_cursor += 4;
+        au_context.device->header.write_cursor += 4;
       }
     }
   }
@@ -128,7 +128,7 @@ func void
 AU_PlayerUpdateOld(AU_Player* player) {
   ScratchArena scratch = BeginScratchArena(au_context.arena); {
     U32 target_samples = 1024;
-    U32 available_samples = au_context.device.header.write_cursor - au_context.device.header.read_cursor;
+    U32 available_samples = au_context.device->header.write_cursor - au_context.device->header.read_cursor;
     U32 samples_to_generate = target_samples - available_samples;
 
     if (samples_to_generate > 0) {
@@ -171,11 +171,11 @@ AU_PlayerUpdateOld(AU_Player* player) {
       for (I32 sample_index = 0; sample_index < samples_to_generate; sample_index += 1) {
         F32* sample_left = channel0 + sample_index;
         F32* sample_right = channel1 + sample_index;
-        U32 device_sample_index = au_context.device.header.write_cursor % au_context.device.header.samples_count;
+        U32 device_sample_index = au_context.device->header.write_cursor % au_context.device->header.samples_count;
 
-        au_context.device.header.buffers[0][device_sample_index] = *sample_left;
-        au_context.device.header.buffers[1][device_sample_index] = *sample_right;
-        au_context.device.header.write_cursor += 1;
+        au_context.device->header.buffers[0][device_sample_index] = *sample_left;
+        au_context.device->header.buffers[1][device_sample_index] = *sample_right;
+        au_context.device->header.write_cursor += 1;
       }
     }
   }

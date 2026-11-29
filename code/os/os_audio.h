@@ -12,6 +12,6 @@ struct OS_AudioDeviceHeader {
 typedef struct OS_AudioDevice OS_AudioDevice;
 
 func void OS_PrintAvailableAudioDevices(Arena* arena);
-func OS_AudioDevice OS_CreateAudioDevice(Arena* arena);
+func OS_AudioDevice* OS_CreateAudioDevice(Arena* arena);
 func void OS_AudioDevicePlay(OS_AudioDevice* device);
 func void OS_AudioDeviceStop(OS_AudioDevice* device);

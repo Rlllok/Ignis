@@ -15,6 +15,7 @@
 #ifdef IGNIS_PLATFORM_WIN32
 #include "win32/os_win32_memory.c"
 #include "win32/os_win32_gfx.c"
+#include "win32/os_win32_audio.c"
 #include "win32/os_win32_filysystem.c"
 #endif // IGNIS_PLATFORM_WIN32
 

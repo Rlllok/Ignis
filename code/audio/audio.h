@@ -5,8 +5,8 @@
 struct {
   B32 initialized;
 
-  Arena*         arena;
-  OS_AudioDevice device;
+  Arena*          arena;
+  OS_AudioDevice* device;
 } au_context;
 
 func void AU_Init();
