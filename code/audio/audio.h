@@ -2,16 +2,6 @@
 
 #include "audio_loader.h"
 
-struct {
-  B32 initialized;
-
-  Arena*          arena;
-  OS_AudioDevice* device;
-} au_context;
-
-func void AU_Init();
-func void AU_Shutdown();
-
 typedef struct AU_Sound AU_Sound;
 struct AU_Sound {
   U32 samples_count;
@@ -23,6 +13,7 @@ func AU_Sound AU_LoadSoundFromWAV(Arena* arena, Str8 file_path);
 typedef struct AU_PlayerEntry AU_PlayerEntry;
 struct AU_PlayerEntry {
   AU_Sound* sound;
+  F32       volume;
   U64       cursor;
   B32       looped;
 };
@@ -45,7 +36,24 @@ struct AU_Player {
   F32 volume;
 };
 
-func AU_Player AU_CreatePlayer();
+func AU_Player AU_CreatePlayer(F32 volume);
 
-func void AU_PlayerUpdate(AU_Player* player);
-func void AU_PlayerPlaySound(AU_Player* player, AU_Sound* sound);
+typedef struct AU_SoundPlayInfo AU_SoundPlayInfo;
+struct AU_SoundPlayInfo {
+  AU_Sound* sound;
+  F32       volume;
+  B32       looped;
+};
+func void AU_PlaySound(AU_Player* player, AU_SoundPlayInfo* info);
+
+struct {
+  B32 initialized;
+
+  Arena*          arena;
+  OS_AudioDevice* device;
+  AU_Player       test_player;
+} au_context;
+
+func void AU_Init();
+func void AU_Shutdown();
+

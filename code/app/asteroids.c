@@ -166,7 +166,7 @@ I32 main() {
   EndScratchArena(scratch);
 
   AU_Init();
-  astr_context.audio_player = AU_CreatePlayer();
+  astr_context.audio_player = AU_CreatePlayer(1.0f);
   astr_context.test_sound = AU_LoadSoundFromWAV(astr_context.global_arena, Str8C("data/asteroids/test.wav"));
   astr_context.phew_sound = AU_LoadSoundFromWAV(astr_context.global_arena, Str8C("data/asteroids/Phew.wav"));
   astr_context.impact_sound = AU_LoadSoundFromWAV(astr_context.global_arena, Str8C("data/asteroids/Impact.wav"));
@@ -309,8 +309,6 @@ I32 main() {
   while (!astr_context.finished) {
     OS_DispatchEvents(astr_context.window);
 
-    AU_PlayerUpdate(&astr_context.audio_player);
-
     if (OS_KeyPressed(OS_Key_Esc)) { astr_context.finished = 1; }
     if (OS_KeyPressed(OS_Key_F2))  {
       LogDebug("Debug Mode: %i\n", astr_context.debug_mode);
@@ -318,7 +316,12 @@ I32 main() {
     }
 
     if (OS_KeyPressed(OS_Key_P)) {
-      AU_PlayerPlaySound(&astr_context.audio_player, &astr_context.test_sound);
+      AU_SoundPlayInfo play_info = {
+        .sound = &astr_context.test_sound,
+        .volume = 0.3f,
+        .looped = 1,
+      };
+      AU_PlaySound(&astr_context.audio_player, &play_info);
     }
 
     ASTR_UpdateAsteroids(&astr_context.asteroid_pool, &astr_context.space_arena, dt);
@@ -599,7 +602,12 @@ ASTR_UpdateBullets(ASTR_BulletPool* pool, ASTR_SpaceArena* space_arena, ASTR_Ast
     for (ASTR_Asteroid* asteroid = asteroid_pool->first_active; asteroid != 0; asteroid = asteroid->next_active) {
       F32 distance = MagnitudeVec2F32(SubVec2F32(bullet->position, asteroid->position));
       if (distance < (bullet->collision_radius + asteroid->collision_radius)) {
-        AU_PlayerPlaySound(&astr_context.audio_player, &astr_context.impact_sound);
+        AU_SoundPlayInfo play_info = {
+          .sound = &astr_context.impact_sound,
+          .volume = 1.0f,
+          .looped = 0,
+        };
+        AU_PlaySound(&astr_context.audio_player, &play_info);
         ASTR_DespawnBullet(pool, bullet);
         ASTR_DespawnAsteroid(asteroid_pool, asteroid);
         astr_context.score += 100;
@@ -642,7 +650,12 @@ ASTR_UpdateSpaceShip(ASTR_SpaceArena* space_arena, ASTR_SpaceShip* space_ship, A
     if (space_ship->reload_time < 0.0f) {
       Vec2F32 bullet_position = AddVec2F32(space_ship->position, ScaleVec2F32(space_ship_direction, space_ship->collision_radius + 8.0f));
       ASTR_SpawnBullet(bullet_pool, bullet_position, space_ship->rotation);
-      AU_PlayerPlaySound(&astr_context.audio_player, &astr_context.phew_sound);
+      AU_SoundPlayInfo play_info = {
+        .sound = &astr_context.phew_sound,
+        .volume = 1.0f,
+        .looped = 0,
+      };
+      AU_PlaySound(&astr_context.audio_player, &play_info);
       space_ship->reload_time = 0.25f;
     }
   }
