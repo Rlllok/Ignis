@@ -46,7 +46,7 @@ OS_MacOS_AudioRenderCallback(AudioDeviceID device_id, const AudioTimeStamp* now,
     if (samples_buffer != 0) {
       F32 temp_channels[1024*OS_Audio_MaxChannelsCount];
       I32 channels_count = Min(OS_Audio_MaxChannelsCount, first_buffer->mNumberChannels);
-      audio_device->header.WriteCallback(temp_channels, channels_count, 1024, frames_count);
+      audio_device->header.WriteCallback(temp_channels, channels_count, 1024, audio_device->header.sample_rate, frames_count);
 
       for (I32 frame_index = 0; frame_index < frames_count; frame_index += 1) {
         for (I32 channel_index = 0; channel_index < channels_count; channel_index += 1) {
@@ -86,7 +86,6 @@ OS_CreateAudioDevice(Arena* arena, OS_AudioDeviceCreateInfo* info) {
   F64 sample_rate = 0.0;
   AudioObjectGetPropertyData(device_id, &sample_rate_property, 0, 0, &sample_rate_size, &sample_rate);
   LogDebug("Default SampleRate: %lf\n", sample_rate);
-  device->header.sample_rate = (F32)sample_rate;
 
   AudioValueRange desired_sample_rate_value = {
     .mMinimum = info->sample_rate,
@@ -100,6 +99,7 @@ OS_CreateAudioDevice(Arena* arena, OS_AudioDeviceCreateInfo* info) {
   status = AudioObjectSetPropertyData(device_id, &desired_sample_rate_property, 0, 0, sizeof(desired_sample_rate_value), &desired_sample_rate_value);
   Assert(status == noErr);
   LogDebug("Desired SampleRate: %lf\n", info->sample_rate);
+  device->header.sample_rate = info->sample_rate;
 
   AudioObjectPropertyAddress buffer_frame_size_property = {
     .mSelector = kAudioDevicePropertyBufferFrameSize,

@@ -19,6 +19,7 @@
 #define CeilF32(v) ceilf(v)
 #define RoundF32(v) roundf(v)
 #define RadiansFromDegrees(d) (d*PI/180.0f)
+#define Lerp(a, b, t) (a + (b - a)*t)
 
 // -------------------------------------------------------------------
 // -- Vectors and Matrices -------------------------------------------

@@ -3,7 +3,7 @@
 #include "audio_loader.c"
 
 func void
-AU_WriteCallback(F32* channels, I32 channels_count, I32 channels_length, I32 samples_count) {
+AU_WriteCallback(F32* channels, I32 channels_count, I32 channels_length, F32 sample_rate, I32 samples_count) {
   AU_Player* player = &au_context.test_player;
 
   Assert(samples_count % 16 == 0);
@@ -28,19 +28,28 @@ AU_WriteCallback(F32* channels, I32 channels_count, I32 channels_length, I32 sam
       I32 entry_index = 0;
       while (entry_index < chunk->length) {
         AU_PlayerEntry* entry = chunk->entries + entry_index;
-        I32 num_samples_to_write = Clamp(entry->sound->samples_count - entry->cursor, 0, num_samples_to_generate);
+        I32 num_samples_to_write = Clamp(entry->sound->samples_count - (I32)entry->cursor, 0, num_samples_to_generate);
 
         if (num_samples_to_write > 0) {
           // --AlNov: @TODO SIMD
-          for (I32 sample_index = 0; sample_index < num_samples_to_write; sample_index += 1) {
-            F32* left_sample = channel0 + sample_index;
-            F32* right_sample = channel1 + sample_index;
+          F32 step = entry->sound->sample_rate / sample_rate;
+          for (I32 output_index = 0; output_index < num_samples_to_write; output_index += 1) {
+            I32 sample_index = (I32)entry->cursor;
+            F32 t = entry->cursor - (F32)sample_index;
 
             F32 volume = entry->volume*player->volume;
-            *left_sample += entry->sound->samples[0][entry->cursor]*volume;
-            *right_sample += entry->sound->samples[1][entry->cursor]*volume;
 
-            entry->cursor += 1;
+            F32 left_sample_a = entry->sound->samples[0][sample_index];
+            F32 left_sample_b = entry->sound->samples[0][sample_index + 1];
+            F32* left_output = channel0 + output_index;
+            *left_output += Lerp(left_sample_a, left_sample_b, t)*volume;
+
+            F32 right_sample_a = entry->sound->samples[1][sample_index];
+            F32 right_sample_b = entry->sound->samples[1][sample_index + 1];
+            F32* right_output = channel1 + output_index;
+            *right_output += Lerp(right_sample_a, right_sample_b, t)*volume;
+
+            entry->cursor += step;
           }
         }
         else {
@@ -84,11 +93,14 @@ AU_LoadSoundFromWAV(Arena* arena, Str8 file_path) {
 
   ScratchArena scratch = BeginScratchArena(au_context.arena); {
     AU_WaveFile wav = AU_LoadWaveFile(scratch.arena, file_path);
+    result.sample_rate = wav.sample_rate;
     result.samples_count = wav.samples_count;
     result.samples[0] = (F32*)PushArena(arena, sizeof(F32)*result.samples_count);
     memcpy(result.samples[0], wav.samples[0], sizeof(F32)*result.samples_count);
     result.samples[1] = (F32*)PushArena(arena, sizeof(F32)*result.samples_count);
     memcpy(result.samples[1], wav.samples[1], sizeof(F32)*result.samples_count);
+
+    LogDebug("Loaded Audio %s\n", CFromStr8(file_path));
   }
   EndScratchArena(scratch);
 

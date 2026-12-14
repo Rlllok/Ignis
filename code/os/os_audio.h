@@ -3,7 +3,7 @@
 #define OS_Audio_MaxChannelsCount 2
 
 // --AlNov: channels is array[Channel][sample]
-typedef void (*OS_AudioDeviceCallback)(F32* channels, I32 channels_count, I32 channels_length, I32 samples_count);
+typedef void (*OS_AudioDeviceCallback)(F32* channels, I32 channels_count, I32 channels_length, F32 sample_rate, I32 samples_count);
 
 typedef struct OS_AudioDeviceHeader OS_AudioDeviceHeader;
 struct OS_AudioDeviceHeader {

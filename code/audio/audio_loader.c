@@ -99,6 +99,7 @@ AU_LoadWaveFile(Arena* arena, Str8 path) {
   U8* content = (U8*)PushArena(arena, content_size);
   fread(content, content_size, 1, file);
 
+  F32 sample_rate = 0.0f;
   U32 channels_count = 0;
   U64 samples_size = 0;
   I16* samples = 0;
@@ -115,6 +116,7 @@ AU_LoadWaveFile(Arena* arena, Str8 path) {
         Assert(fmt->bits_per_sample == 16);
         Assert(fmt->block_align == (2*fmt->channels_number));
 
+        sample_rate = (F32)fmt->samples_per_sec;
         channels_count = fmt->channels_number;
       } break;
 
@@ -128,6 +130,7 @@ AU_LoadWaveFile(Arena* arena, Str8 path) {
 
   Assert(channels_count && samples);
 
+  result.sample_rate = sample_rate;
   result.channels_count = channels_count;
   result.samples_count = samples_size / (channels_count*sizeof(I16));
 

@@ -4,7 +4,8 @@
 
 typedef struct AU_Sound AU_Sound;
 struct AU_Sound {
-  U32 samples_count;
+  F32  sample_rate;
+  I32  samples_count;
   F32* samples[2]; // Left and Right channels
 };
 
@@ -14,7 +15,7 @@ typedef struct AU_PlayerEntry AU_PlayerEntry;
 struct AU_PlayerEntry {
   AU_Sound* sound;
   F32       volume;
-  U64       cursor;
+  F32       cursor;
   B32       looped;
 };
 
