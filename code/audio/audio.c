@@ -17,11 +17,10 @@ AU_WriteCallback(F32* channels, I32 channels_count, I32 channels_length, F32 sam
 
     F32x4 zero = {0.0f, 0.0f, 0.0f, 0.0f};
     for (I32 index = 0; index < num_iterations; index += 1) {
-      F32* left = channel0 + index*4;
-      F32* right = channel1 + index*4;
-      
-      F32x4ToArray(left, zero);
-      F32x4ToArray(right, zero);
+      for (I32 channel_index = 0; channel_index < channels_count; channel_index += 1) {
+        F32* output_address = (channels + (channel_index*channels_length)) + index*4;
+        F32x4ToArray(output_address, zero);
+      }
     }
 
     for (AU_PlayerEntriesChunk* chunk = player->first_chunk; chunk != 0; chunk = chunk->next) {
@@ -31,25 +30,52 @@ AU_WriteCallback(F32* channels, I32 channels_count, I32 channels_length, F32 sam
         I32 num_samples_to_write = Clamp(entry->sound->samples_count - (I32)entry->cursor, 0, num_samples_to_generate);
 
         if (num_samples_to_write > 0) {
-          // --AlNov: @TODO SIMD
           F32 step = entry->sound->sample_rate / sample_rate;
-          for (I32 output_index = 0; output_index < num_samples_to_write; output_index += 1) {
+          I32 simd_iterations_count = (I32)(num_samples_to_write/4);
+          I32 output_index = 0;
+          for (I32 iteration_index = 0; iteration_index < simd_iterations_count; iteration_index += 1) {
             I32 sample_index = (I32)entry->cursor;
+            if (sample_index + 4 >= entry->sound->samples_count) {
+              break;
+            }
+            F32 t = entry->cursor - (F32)sample_index;
+            F32x4 simd_t = MakeF32x4(t, t + step, t + step*2, t + step*3);
+
+            F32 volume = entry->volume*player->volume;
+            F32x4 simd_volume = MakeF32x4(volume, volume, volume, volume);
+
+            for (I32 channel_index = 0; channel_index < channels_count; channel_index += 1) {
+              F32* output_address = (channels + (channel_index*channels_length)) + output_index;
+              F32x4 simd_a = F32x4FromArray(entry->sound->samples[channel_index] + sample_index);
+              F32x4 simd_b = F32x4FromArray(entry->sound->samples[channel_index] + sample_index + 1);
+              F32x4 simd_b_minus_a = SubF32x4(simd_b, simd_a);
+              F32x4 simd_result = AddF32x4(F32x4FromArray(output_address), AddF32x4(MulF32x4(simd_b_minus_a, simd_t), simd_a));
+              F32x4ToArray(output_address, simd_result);
+            }
+
+            entry->cursor += step*4;
+            output_index += 4;
+          }
+
+          // Mix samples outside of SIMD window
+          while (output_index < num_samples_to_write) {
+            I32 sample_index = (I32)entry->cursor;
+            if (sample_index >= entry->sound->samples_count) {
+              break;
+            }
             F32 t = entry->cursor - (F32)sample_index;
 
             F32 volume = entry->volume*player->volume;
 
-            F32 left_sample_a = entry->sound->samples[0][sample_index];
-            F32 left_sample_b = entry->sound->samples[0][sample_index + 1];
-            F32* left_output = channel0 + output_index;
-            *left_output += Lerp(left_sample_a, left_sample_b, t)*volume;
-
-            F32 right_sample_a = entry->sound->samples[1][sample_index];
-            F32 right_sample_b = entry->sound->samples[1][sample_index + 1];
-            F32* right_output = channel1 + output_index;
-            *right_output += Lerp(right_sample_a, right_sample_b, t)*volume;
+            for (I32 channel_index = 0; channel_index < channels_count; channel_index += 1) {
+              F32 sample_a = entry->sound->samples[channel_index][sample_index];
+              F32 sample_b = entry->sound->samples[channel_index][sample_index + 1];
+              F32* output_address = (channels + (channel_index*channels_length)) + output_index;
+              *output_address += Lerp(sample_a, sample_b, t)*volume;
+            }
 
             entry->cursor += step;
+            output_index += 1;
           }
         }
         else {
