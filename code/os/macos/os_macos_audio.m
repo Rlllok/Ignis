@@ -63,6 +63,8 @@ func OS_AudioDevice*
 OS_CreateAudioDevice(Arena* arena, OS_AudioDeviceCreateInfo* info) {
   Assert(info->WriteCallback != 0);
 
+  OSStatus status;
+
   OS_AudioDevice* device = (OS_AudioDevice*)PushArena(arena, sizeof(OS_AudioDevice));
   AudioObjectPropertyAddress device_id_property = {
     .mSelector = kAudioHardwarePropertyDefaultOutputDevice,
@@ -81,10 +83,23 @@ OS_CreateAudioDevice(Arena* arena, OS_AudioDeviceCreateInfo* info) {
     .mElement = kAudioObjectPropertyElementMain,
   };
   U32 sample_rate_size = sizeof(double);
-  double sample_rate = 0.0;
+  F64 sample_rate = 0.0;
   AudioObjectGetPropertyData(device_id, &sample_rate_property, 0, 0, &sample_rate_size, &sample_rate);
-  LogDebug("SampleRate: %lf\n", sample_rate);
+  LogDebug("Default SampleRate: %lf\n", sample_rate);
   device->header.sample_rate = (F32)sample_rate;
+
+  AudioValueRange desired_sample_rate_value = {
+    .mMinimum = info->sample_rate,
+    .mMaximum = info->sample_rate,
+  };
+  AudioObjectPropertyAddress desired_sample_rate_property = {
+    .mSelector = kAudioDevicePropertyNominalSampleRate,
+    .mScope = kAudioObjectPropertyScopeOutput,
+    .mElement = kAudioObjectPropertyElementMain,
+  };
+  status = AudioObjectSetPropertyData(device_id, &desired_sample_rate_property, 0, 0, sizeof(desired_sample_rate_value), &desired_sample_rate_value);
+  Assert(status == noErr);
+  LogDebug("Desired SampleRate: %lf\n", info->sample_rate);
 
   AudioObjectPropertyAddress buffer_frame_size_property = {
     .mSelector = kAudioDevicePropertyBufferFrameSize,
