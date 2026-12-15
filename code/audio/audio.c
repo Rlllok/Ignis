@@ -6,16 +6,15 @@ func void
 AU_WriteCallback(F32* channels, I32 channels_count, I32 channels_length, F32 sample_rate, I32 samples_count) {
   AU_Player* player = &au_context.test_player;
 
-  Assert(samples_count % 16 == 0);
+  Assert(samples_count % 4 == 0);
 
-  I32 num_samples_to_generate = samples_count;
-  I32 num_iterations = num_samples_to_generate / 4;
+  I32 num_iterations = samples_count / 4;
 
-  if (num_samples_to_generate > 0) {
+  if (samples_count > 0) {
     F32* channel0 = (channels + (0*channels_length));
     F32* channel1 = (channels + (1*channels_length));
 
-    F32x4 zero = {0.0f, 0.0f, 0.0f, 0.0f};
+    F32x4 zero = MakeF32x4(0.0f, 0.0f, 0.0f, 0.0f);
     for (I32 index = 0; index < num_iterations; index += 1) {
       for (I32 channel_index = 0; channel_index < channels_count; channel_index += 1) {
         F32* output_address = (channels + (channel_index*channels_length)) + index*4;
@@ -27,7 +26,7 @@ AU_WriteCallback(F32* channels, I32 channels_count, I32 channels_length, F32 sam
       I32 entry_index = 0;
       while (entry_index < chunk->length) {
         AU_PlayerEntry* entry = chunk->entries + entry_index;
-        I32 num_samples_to_write = Clamp(entry->sound->samples_count - (I32)entry->cursor, 0, num_samples_to_generate);
+        I32 num_samples_to_write = Clamp(entry->sound->samples_count - (I32)entry->cursor, 0, samples_count);
 
         if (num_samples_to_write > 0) {
           F32 step = entry->sound->sample_rate / sample_rate;
@@ -58,9 +57,12 @@ AU_WriteCallback(F32* channels, I32 channels_count, I32 channels_length, F32 sam
           }
 
           // Mix samples outside of SIMD window
+          #if 1
           while (output_index < num_samples_to_write) {
             I32 sample_index = (I32)entry->cursor;
-            if (sample_index >= entry->sound->samples_count) {
+            // --AlNov: @TODO @NOTE
+            // For some reason there are cracking sound if don't substract 1 from number of samples to iterate.
+            if (sample_index >= entry->sound->samples_count - 1) {
               break;
             }
             F32 t = entry->cursor - (F32)sample_index;
@@ -77,6 +79,7 @@ AU_WriteCallback(F32* channels, I32 channels_count, I32 channels_length, F32 sam
             entry->cursor += step;
             output_index += 1;
           }
+          #endif
         }
         else {
           if (entry->looped) {
