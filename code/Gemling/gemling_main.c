@@ -10,40 +10,142 @@
 
 #include "gemling_entity.h"
 
+#include "gemling_entity.c"
+
 #define GEMLING_MAX_ENTITY_COUNT 128
 
 typedef struct Gemling_Level Gemling_Level;
 struct Gemling_Level {
-  Gemling_Entity entities[GEMLING_MAX_ENTITY_COUNT];
-  I32    entities_count;
+  Gemling_EntityPool entity_pool;
+  Gemling_EntityId   player_id;
 };
+
+func Gemling_EntityId
+Gemling_SpawnPlayer(Gemling_Level* level) {
+  Gemling_EntityId result = level->player_id;
+  
+  if (Gemling_EntityIsNil(level->player_id)) {
+    result = Gemling_CreateEntity(&level->entity_pool, (Gemling_Entity){
+      .kind = Gemling_EntityKind_Player,
+      .position = MakeVec2F32(50.0f, 50.0f),
+      .player = {
+        .speed = 150.0f,
+        .reload_time = 1.0f,
+        .reload_timer = 0.0f,
+      },
+    });
+    level->player_id = result;
+  }
+  else {
+    LogDebug("Player already exists\n");
+  }
+
+  return result;
+}
+
+func Gemling_EntityId
+Gemling_SpawnEnemy(Gemling_Level* level) {
+  Gemling_EntityId result = ZeroStruct();
+  
+  result = Gemling_CreateEntity(&level->entity_pool, (Gemling_Entity){
+    .kind = Gemling_EntityKind_Enemy,
+    .position = MakeVec2F32(300.0f, 200.0f),
+    .enemy.speed = 80.0f,
+  });
+
+  return result;
+}
+
+func Gemling_EntityId
+Gemling_SpawnProjectile(Gemling_Level* level, Gemling_EntityKind parent_kind, Vec2F32 start_position, Vec2F32 end_position) {
+  Gemling_EntityId result = ZeroStruct();
+
+  result = Gemling_CreateEntity(&level->entity_pool, (Gemling_Entity){
+    .kind = Gemling_EntityKind_Projectile,
+    .position = start_position,
+    .projectile = {
+      .direction = NormalizeVec2F32(SubVec2F32(end_position, start_position)),
+      .parent_kind = parent_kind,
+      .speed = 70.0f,
+      .lifetime = 3.0f,
+      .timer = 0.0f,
+    },
+  });
+
+  return result;
+}
 
 func void
 Gemling_UpdateLevel(Gemling_Level* level, F32 dt) {
-  for (I32 entity_index = 0; entity_index < level->entities_count; entity_index += 1) {
-    Gemling_Entity* entity = level->entities + entity_index;
-    switch (entity->kind) {
-      default: {
-        LogDebug("Update for EntityKind_%i not defined\n", entity->kind);
-      } break;
+  for (Gemling_EntityPoolChunk* chunk = level->entity_pool.first; chunk != 0; chunk = chunk->next) {
+    for (I32 entity_index = 0; entity_index < chunk->length; entity_index += 1) {
+      Gemling_Entity* entity = chunk->entities + entity_index;
+      switch (entity->kind) {
+        default: {
+        } break;
 
-      case Gemling_EntityKind_Player: {
-        Vec2F32 player_direction = MakeVec2F32(0.0f, 0.0f);
-        if (OS_KeyDown(OS_Key_W)) {
-          player_direction.y = -1.0f;
-        }
-        if (OS_KeyDown(OS_Key_S)) {
-          player_direction.y = 1.0f;
-        }
-        if (OS_KeyDown(OS_Key_D)) {
-          player_direction.x = 1.0f;
-        }
-        if (OS_KeyDown(OS_Key_A)) {
-          player_direction.x = -1.0f;
-        }
-        player_direction = NormalizeVec2F32(player_direction);
-        entity->position = AddVec2F32(entity->position, ScaleVec2F32(player_direction, entity->player.speed*dt));
-      } break;
+        case Gemling_EntityKind_Player: {
+          Vec2F32 player_direction = MakeVec2F32(0.0f, 0.0f);
+          if (OS_KeyDown(OS_Key_W)) {
+            player_direction.y = -1.0f;
+          }
+          if (OS_KeyDown(OS_Key_S)) {
+            player_direction.y = 1.0f;
+          }
+          if (OS_KeyDown(OS_Key_D)) {
+            player_direction.x = 1.0f;
+          }
+          if (OS_KeyDown(OS_Key_A)) {
+            player_direction.x = -1.0f;
+          }
+          player_direction = NormalizeVec2F32(player_direction);
+          entity->position = AddVec2F32(entity->position, ScaleVec2F32(player_direction, entity->player.speed*dt));
+
+          if (!Gemling_EntityIsNil(entity->player.nearest_enemy_id)) {
+            Gemling_Entity* nearest_enemy = Gemling_GetEntityPtr(entity->player.nearest_enemy_id);
+            Vec2F32 distance_vector = SubVec2F32(nearest_enemy->position, entity->position);
+            F32 range = 200.0f;
+            if ((MagnitudeSquareVec2F32(distance_vector) < range*range) && entity->player.reload_timer > entity->player.reload_time) {
+              Gemling_SpawnProjectile(level, Gemling_EntityKind_Player, entity->position, nearest_enemy->position);
+              entity->player.reload_timer = 0.0f;
+            }
+          }
+          else {
+            entity->player.nearest_enemy_id = Gemling_NilEntityId();
+          }
+
+          entity->player.reload_timer += dt;
+        } break;
+
+        case Gemling_EntityKind_Enemy: {
+          // Enemy follows player
+          Gemling_Entity* player = Gemling_GetEntityPtr(level->player_id);
+          Vec2F32 distance_vector = SubVec2F32(player->position, entity->position);
+          Vec2F32 direction = player != 0 ? NormalizeVec2F32(distance_vector) : MakeVec2F32(0.0f, 0.0f);
+          entity->position = AddVec2F32(entity->position, ScaleVec2F32(direction, entity->enemy.speed*dt));
+
+          if (!Gemling_EntityIsNil(player->player.nearest_enemy_id)) {
+            Gemling_Entity* nearest_enemy = Gemling_GetEntityPtr(player->player.nearest_enemy_id);
+            Vec2F32 nearest_enemy_distance = SubVec2F32(nearest_enemy->position, player->position);
+            if (MagnitudeSquareVec2F32(nearest_enemy_distance) > MagnitudeSquareVec2F32(distance_vector)) {
+              player->player.nearest_enemy_id = entity->id;
+            }
+          }
+          else {
+            player->player.nearest_enemy_id = entity->id;
+          }
+        } break;
+
+        case Gemling_EntityKind_Projectile: {
+          if (entity->projectile.timer > entity->projectile.lifetime) {
+            Gemling_DestoryEntity(&level->entity_pool, entity->id);
+          }
+
+          entity->position = AddVec2F32(entity->position, ScaleVec2F32(entity->projectile.direction, entity->projectile.speed*dt));
+
+          entity->projectile.timer += dt;
+        } break;
+      }
     }
   }
 }
@@ -57,7 +159,7 @@ Gemling_RenderLevel(RHI_CommandBuffer command_buffer, RHI_Buffer data_buffer, Ge
         .texture = swapchain_texture,
         .load_operation = RHI_AttachmentLoadOperation_Clear,
         .store_operation = RHI_AttachmentStoreOperation_Store,
-        .clear_color = RGBAFromHex(0x00000000),
+        .clear_color = RGBAFromHex(0x56414fff),
       },
     };
 
@@ -68,22 +170,46 @@ Gemling_RenderLevel(RHI_CommandBuffer command_buffer, RHI_Buffer data_buffer, Ge
       .depth_target = 0,
     };
     RHI_BeginRenderPass(command_buffer, render_pass_info); {
-      for (I32 entity_index = 0; entity_index < level->entities_count; entity_index += 1) {
-        Gemling_Entity* entity = level->entities + entity_index;
-        switch (entity->kind) {
-          default: {
-            LogDebug("Render for EntityKind_%i not defined\n", entity->kind);
-          } break;
+      for (Gemling_EntityPoolChunk* chunk = level->entity_pool.first; chunk != 0; chunk = chunk->next) {
+        for (I32 entity_index = 0; entity_index < chunk->length; entity_index += 1) {
+          Gemling_Entity* entity = chunk->entities + entity_index;
+          switch (entity->kind) {
+            default: {
+            } break;
 
-          case Gemling_EntityKind_Player: {
-            RectF32 rectangle = {
-              .position = entity->position,
-              .size = MakeVec2F32(50.0f, 50.0f),
-            };
-            // --AlNov: @TODO Radius doesn't work
-            Vec4F32 radius = MakeVec4F32(10.0f, 10.0f, 10.0f, 10.0f);
-            D_DrawRect(command_buffer, data_buffer, rectangle, radius, RGBAFromHex(0xff0000ff));
-          } break;
+            case Gemling_EntityKind_Player: {
+              Vec2F32 size = MakeVec2F32(50.0f, 50.0f);
+              RectF32 rectangle = {
+                .position = SubVec2F32(entity->position, ScaleVec2F32(size, 0.5f)),
+                .size = size,
+              };
+              // --AlNov: @TODO Radius doesn't work
+              Vec4F32 radius = MakeVec4F32(10.0f, 10.0f, 10.0f, 10.0f);
+              D_DrawRect(command_buffer, data_buffer, rectangle, radius, RGBAFromHex(0xe67c86ff));
+            } break;
+
+            case Gemling_EntityKind_Enemy: {
+              Vec2F32 size = MakeVec2F32(25.0f, 25.0f);
+              RectF32 rectangle = {
+                .position = SubVec2F32(entity->position, ScaleVec2F32(size, 0.5f)),
+                .size = size,
+              };
+              // --AlNov: @TODO Radius doesn't work
+              Vec4F32 radius = MakeVec4F32(10.0f, 10.0f, 10.0f, 10.0f);
+              D_DrawRect(command_buffer, data_buffer, rectangle, radius, RGBAFromHex(0xa38576ff));
+            } break;
+
+            case Gemling_EntityKind_Projectile: {
+              Vec2F32 size = MakeVec2F32(5.0f, 5.0f);
+              RectF32 rectangle = {
+                .position = SubVec2F32(entity->position, ScaleVec2F32(size, 0.5f)),
+                .size = size,
+              };
+              // --AlNov: @TODO Radius doesn't work
+              Vec4F32 radius = MakeVec4F32(10.0f, 10.0f, 10.0f, 10.0f);
+              D_DrawRect(command_buffer, data_buffer, rectangle, radius, RGBAFromHex(0xf2b9a7ff));
+            } break;
+          }
         }
       }
     }
@@ -109,11 +235,9 @@ I32 main() {
   D_Init(Megabytes(16));
 
   Gemling_Level level = ZeroStruct();
-  Gemling_Entity* player_entity = level.entities;
-  player_entity->kind = Gemling_EntityKind_Player;
-  player_entity->position = MakeVec2F32(50.0f, 50.0f);
-  player_entity->player.speed = 150.0f;
-  level.entities_count = 1;
+  level.entity_pool = Gemling_CreateEntityPool();
+  Gemling_SpawnPlayer(&level);
+  Gemling_SpawnEnemy(&level);
   
   U64 start_timestamp = OS_GetTimeTicks();
   B32 finished = 0;
