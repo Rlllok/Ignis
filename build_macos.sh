@@ -51,6 +51,12 @@ if [ "$1" == "asteroids"  ]; then
   );
 fi
 
+if [ "$1" == "gemling"  ]; then
+  time (
+    clang -x objective-c -fobjc-arc -g ./code/gemling/gemling_main.c -o build/gemling $warnings $defines $default_links $include_flags;
+  );
+fi
+
 if [ "$1" == "rolling_ball"  ]; then
   time (
     clang -x objective-c -fobjc-arc -g ./code/rolling_ball/main.c -o build/rolling_ball $warnings $defines $default_links $include_flags;
