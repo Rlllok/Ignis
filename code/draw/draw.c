@@ -40,7 +40,7 @@ D_PreparePipelines() {
       .color_targets_count = 1,
       .color_target_infos = &(RHI_GraphicsPipelineColorTargetInfo) {
         .format = RHI_GetSwapchainTextureFormat(),
-        .blend_enable = 0,
+        .blend_enable = 1,
       }
     });
   }

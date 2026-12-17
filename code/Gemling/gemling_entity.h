@@ -25,22 +25,25 @@ struct Gemling_Entity {
   Gemling_EntityKind kind;
   union {
     struct {
-      F32              speed;
-      F32              reload_time;
-      F32              reload_timer;
-      Gemling_EntityId nearest_enemy_id;
+      Gemling_CollisionShapeId collision_id;
+      F32                      speed;
+      F32                      reload_time;
+      F32                      reload_timer;
+      Gemling_EntityId         nearest_enemy_id;
     } player;
 
     struct {
-      F32 speed;
+      Gemling_CollisionShapeId collision_id;
+      F32                      speed;
     } enemy;
 
     struct {
-      Gemling_EntityKind parent_kind;
-      Vec2F32            direction;
-      F32                speed;
-      F32                lifetime;
-      F32                timer;
+      Gemling_CollisionShapeId collision_id;
+      Gemling_EntityKind       parent_kind;
+      Vec2F32                  direction;
+      F32                      speed;
+      F32                      lifetime;
+      F32                      timer;
     } projectile;
   };
 
